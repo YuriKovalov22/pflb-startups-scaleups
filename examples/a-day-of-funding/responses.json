@@ -1,0 +1,50 @@
+{
+  "https://fintech.global/feed/": {
+    "status": 200,
+    "file": "fintech-feed.xml"
+  },
+  "https://techcrunch.com/category/venture/feed/": {
+    "status": 200,
+    "file": "empty-feed.xml"
+  },
+  "https://techcrunch.com/category/fintech/feed/": {
+    "status": 200,
+    "file": "empty-feed.xml"
+  },
+  "https://techcrunch.com/category/security/feed/": {
+    "status": 200,
+    "file": "empty-feed.xml"
+  },
+  "https://www.eu-startups.com/feed/": {
+    "status": 200,
+    "file": "empty-feed.xml"
+  },
+  "https://tech.eu/feed/": {
+    "status": 200,
+    "file": "empty-feed.xml"
+  },
+  "https://techfundingnews.com/feed/": {
+    "status": 200,
+    "file": "empty-feed.xml"
+  },
+  "https://fintech.global/2026/11/12/imprint-raises-130m-as-ai-reshapes-brand-loyalty/?utm_source=rss&utm_medium=rss&utm_campaign=imprint-raises-130m-as-ai-reshapes-brand-loyalty": {
+    "status": 200,
+    "file": "article-0.html"
+  },
+  "https://fintech.global/2026/11/12/nagaris-secures-a1-26m-seed-for-ai-accounting-platform/?utm_source=rss&utm_medium=rss&utm_campaign=nagaris-secures-a1-26m-seed-for-ai-accounting-platform": {
+    "status": 200,
+    "file": "article-1.html"
+  },
+  "https://fintech.global/2026/11/12/marble-raises-11m-seed-to-finance-ai-compute/?utm_source=rss&utm_medium=rss&utm_campaign=marble-raises-11m-seed-to-finance-ai-compute": {
+    "status": 200,
+    "file": "article-2.html"
+  },
+  "https://fintech.global/2026/11/12/finite-state-raises-27m-to-secure-firmware-before-attackers-do/?utm_source=rss&utm_medium=rss&utm_campaign=finite-state-raises-27m-to-secure-firmware-before-attackers-do": {
+    "status": 200,
+    "file": "article-3.html"
+  },
+  "https://fintech.global/2026/11/12/bay-raises-50m-as-ai-agents-test-enterprise-security-limits/?utm_source=rss&utm_medium=rss&utm_campaign=bay-raises-50m-as-ai-agents-test-enterprise-security-limits": {
+    "status": 200,
+    "file": "article-4.html"
+  }
+}

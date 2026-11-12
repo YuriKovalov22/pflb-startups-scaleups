@@ -1,0 +1,88 @@
+{
+  "records": [
+    {
+      "domain": "imprint.co",
+      "name": "Imprint",
+      "matched": "a funded software / tech company — round of $130M, announced via fintech.global",
+      "evidence": [
+        {
+          "what": "Announced funding ($130M)",
+          "url": "https://fintech.global/2026/11/12/imprint-raises-130m-as-ai-reshapes-brand-loyalty/?utm_source=rss&utm_medium=rss&utm_campaign=imprint-raises-130m-as-ai-reshapes-brand-loyalty",
+          "date": "2026-11-12",
+          "quote": "Imprint raises $130m as AI reshapes brand loyalty"
+        }
+      ],
+      "segment": "Startups & scaleups",
+      "score": 130000000
+    },
+    {
+      "domain": "nagaris.com",
+      "name": "Nagaris",
+      "matched": "a funded software / tech company — Seed round, $1M, announced via fintech.global",
+      "evidence": [
+        {
+          "what": "Announced Seed funding ($1M)",
+          "url": "https://fintech.global/2026/11/12/nagaris-secures-a1-26m-seed-for-ai-accounting-platform/?utm_source=rss&utm_medium=rss&utm_campaign=nagaris-secures-a1-26m-seed-for-ai-accounting-platform",
+          "date": "2026-11-12",
+          "quote": "Nagaris secures A$1.26m seed for AI accounting platform"
+        }
+      ],
+      "segment": "Startups & scaleups",
+      "score": 1260000
+    },
+    {
+      "domain": "marblegroup.xyz",
+      "name": "Marble",
+      "matched": "a funded software / tech company — Seed round, $11M, announced via fintech.global",
+      "evidence": [
+        {
+          "what": "Announced Seed funding ($11M)",
+          "url": "https://fintech.global/2026/11/12/marble-raises-11m-seed-to-finance-ai-compute/?utm_source=rss&utm_medium=rss&utm_campaign=marble-raises-11m-seed-to-finance-ai-compute",
+          "date": "2026-11-12",
+          "quote": "Marble raises $11m seed to finance AI compute"
+        }
+      ],
+      "segment": "Startups & scaleups",
+      "score": 11000000
+    },
+    {
+      "domain": "finitestate.io",
+      "name": "Finite State",
+      "matched": "a funded software / tech company — round of $27M, announced via fintech.global",
+      "evidence": [
+        {
+          "what": "Announced funding ($27M)",
+          "url": "https://fintech.global/2026/11/12/finite-state-raises-27m-to-secure-firmware-before-attackers-do/?utm_source=rss&utm_medium=rss&utm_campaign=finite-state-raises-27m-to-secure-firmware-before-attackers-do",
+          "date": "2026-11-12",
+          "quote": "Finite State raises $27m to secure firmware before attackers do"
+        }
+      ],
+      "segment": "Startups & scaleups",
+      "score": 27000000
+    },
+    {
+      "domain": "bay.io",
+      "name": "Bay",
+      "matched": "a funded software / tech company — round of $50M, announced via fintech.global",
+      "evidence": [
+        {
+          "what": "Announced funding ($50M)",
+          "url": "https://fintech.global/2026/11/12/bay-raises-50m-as-ai-agents-test-enterprise-security-limits/?utm_source=rss&utm_medium=rss&utm_campaign=bay-raises-50m-as-ai-agents-test-enterprise-security-limits",
+          "date": "2026-11-12",
+          "quote": "Bay raises $50m as AI agents test enterprise security limits"
+        }
+      ],
+      "segment": "Startups & scaleups",
+      "score": 50000000
+    }
+  ],
+  "cursor": {
+    "seen": [
+      "https://fintech.global/2026/11/12/imprint-raises-130m-as-ai-reshapes-brand-loyalty/?utm_source=rss&utm_medium=rss&utm_campaign=imprint-raises-130m-as-ai-reshapes-brand-loyalty",
+      "https://fintech.global/2026/11/12/nagaris-secures-a1-26m-seed-for-ai-accounting-platform/?utm_source=rss&utm_medium=rss&utm_campaign=nagaris-secures-a1-26m-seed-for-ai-accounting-platform",
+      "https://fintech.global/2026/11/12/marble-raises-11m-seed-to-finance-ai-compute/?utm_source=rss&utm_medium=rss&utm_campaign=marble-raises-11m-seed-to-finance-ai-compute",
+      "https://fintech.global/2026/11/12/finite-state-raises-27m-to-secure-firmware-before-attackers-do/?utm_source=rss&utm_medium=rss&utm_campaign=finite-state-raises-27m-to-secure-firmware-before-attackers-do",
+      "https://fintech.global/2026/11/12/bay-raises-50m-as-ai-agents-test-enterprise-security-limits/?utm_source=rss&utm_medium=rss&utm_campaign=bay-raises-50m-as-ai-agents-test-enterprise-security-limits"
+    ]
+  }
+}

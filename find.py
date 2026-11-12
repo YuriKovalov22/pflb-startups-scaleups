@@ -1,0 +1,415 @@
+"""Funded startups & scaleups for a Tommos workspace — the companies PFLB sells to.
+
+Each record is a company (a prospect, by its domain) that has just announced a funding
+round, read from public funding-news feeds. One run:
+
+  1. reads the RSS feeds (named hosts only);
+  2. keeps the items that announce a real COMPANY round — dropping VC-fund closes,
+     rumours, cancelled raises and accelerator-cohort listicles (the same junk filter
+     as the pond);
+  3. resolves the company's own domain from the article's outbound links (the domain is
+     the identity — names collide, domains do not);
+  4. gives back a prospect with the round as evidence.
+
+No key, no model. It reads only the feeds and the articles they link to; it never fetches a
+company's own site, so the host list stays fixed. Enrichment that reads the company site
+(the four qualification signals, the description) is deliberately NOT here — a sandbox module
+cannot reach an arbitrary host, and that scoring is the workspace's job, not the finder's.
+"""
+import re
+from tommos_module import ContractError, a_date, a_domain, a_prospect, fetch, log, the_cursor
+
+# ----------------------------------------------------------------------------- knobs
+FIRST_RUN_DAYS = 10         # how far back the very first run (no cursor) looks
+MAX_ARTICLES = 25           # article fetches per run, so a run stays inside the time limit
+SEEN_KEPT = 400             # article links remembered in the cursor, so old stories are not re-read
+
+FEEDS = [
+    ("fintech.global", "https://fintech.global/feed/"),
+    ("techcrunch-venture", "https://techcrunch.com/category/venture/feed/"),
+    ("techcrunch-fintech", "https://techcrunch.com/category/fintech/feed/"),
+    ("techcrunch-security", "https://techcrunch.com/category/security/feed/"),
+    ("eu-startups", "https://www.eu-startups.com/feed/"),
+    ("tech.eu", "https://tech.eu/feed/"),
+    ("techfundingnews", "https://techfundingnews.com/feed/"),
+]
+
+# ----------------------------------------------------------------------------- round detection (ported)
+RAISE = re.compile(r"\b(raise[sd]?|secure[sd]?|closes?|lands?|bags?|nets?|scores?)\b.{0,40}"
+                   r"(\$|€|£)\s?\d|(\bseries\s+[a-f]\b)|\bfunding round\b|\bseed round\b", re.I)
+FUND = re.compile(r"\b(fund\s+(i{1,3}|iv|v|\d)|venture (fund|capital)|vc fund|"
+                  r"capital partners|growth fund|launches? a \$?\d+.{0,20}fund)\b", re.I)
+SERIES = re.compile(r"\bseries\s+([a-f])\b", re.I)
+
+_ROUND_PATTERNS = [
+    (r"pre[\s-]?seed", "Pre-seed"),
+    (r"series\s+([A-H])", None),
+    (r"\bseed\b", "Seed"),
+    (r"\bgrowth\b", "Growth"),
+    (r"\bbridge\b", "Bridge"),
+    (r"\bangel\b", "Angel"),
+    (r"\bgrant\b", "Grant"),
+    (r"\bdebt\b", "Debt"),
+    (r"\bIPO\b", "IPO"),
+]
+
+
+def round_name(series, headline):
+    if series:
+        return "Series " + series if len(str(series)) == 1 else str(series)
+    txt = headline or ""
+    for pat, label in _ROUND_PATTERNS:
+        m = re.search(pat, txt, re.I)
+        if m:
+            return label or ("Series " + m.group(1).upper())
+    return None
+
+
+# ----------------------------------------------------------------------------- amount (ported funding_parse)
+MULT = {"k": 1e3, "m": 1e6, "million": 1e6, "b": 1e9, "bn": 1e9, "billion": 1e9}
+TO_USD = {"$": 1.0, "€": 1.08, "£": 1.27}
+AMOUNT = re.compile(r"([$€£])\s?(\d+(?:\.\d+)?)\s*(k|m|million|bn|b|billion)?", re.I)
+
+
+def _is_valuation(title, m):
+    after = title[m.end():m.end() + 16].lower()
+    before = title[max(0, m.start() - 24):m.start()].lower()
+    return ("valuation" in after or "valued" in after or "post-money" in after
+            or "valuation" in before or "worth" in before)
+
+
+def _raise_score(title, m):
+    ctx = title[max(0, m.start() - 26):m.end() + 20].lower()
+    return 2 if re.search(r"raise|secure|close|land|bag|net|score|round|series|funding|invest|back", ctx) else 0
+
+
+def amount(title):
+    ms = list(AMOUNT.finditer(title))
+    if not ms:
+        return None, None, None
+    cands = [m for m in ms if not _is_valuation(title, m)] or ms
+    cands.sort(key=lambda m: (-_raise_score(title, m), m.start()))
+    m = cands[0]
+    cur = m.group(1)
+    v = float(m.group(2)) * MULT.get((m.group(3) or "").lower(), 1)
+    return round(v), cur, round(v * TO_USD.get(cur, 1.0))
+
+
+# ----------------------------------------------------------------------------- the junk filter (ported)
+FUND_CLOSE = re.compile(
+    r"\bcloses?\b.{0,45}\bfund\b|"
+    r"\b(debut|new|venture|growth|vc|seed|climate|impact|flagship|deeptech|defen[cs]e)\s+fund\b|"
+    r"\bfund\s+(i{1,3}|iv|v|\d)\b|"
+    r"\bto back\b.{0,50}\b(startups?|founders?|companies|teams|businesses|the next|"
+    r"early[- ]stage|pre[- ]seed|seed[- ]stage|infrastructure)\b|"
+    r"\b(raises?|lands?|closes?)\b.{0,30}\bto (back|invest)\b", re.I)
+NAME_IS_FIRM = re.compile(r"\b(ventures?|venture partners|vc)\b", re.I)
+RAISE_VERB = re.compile(r"\b(closes?|raises?|lands?|secures?)\b", re.I)
+RUMOR = re.compile(r"\bin talks\b|reportedly|could raise|is said to|rumou?red|"
+                   r"plans to raise|in discussions", re.I)
+FUND_FUNDS = re.compile(r"\b(new|fresh|additional)\s+funds\b", re.I)
+CANCELLED = re.compile(r"\b(scrub(s|bed)?|scrap(s|ped)?|shelv(es|ed|ing)?|"
+                       r"cancell?(s|ed|ing)?|call(s|ed)?\s+off|abandon(s|ed|ing)?|"
+                       r"pull(s|ed)?\s+(its|the)\s+(round|raise|funding)|"
+                       r"walk(s|ed)?\s+away)\b", re.I)
+ACCELERATOR = re.compile(r"\bstartups\s+raise[sd]?\b|\bFuture\s+\d{2}\b|"
+                         r"\bunveils?\b.{0,45}\bstartups\b|\bcohort\b|"
+                         r"\baccelerator\b.{0,30}\b(names?|unveils?|reveals?|picks?)\b", re.I)
+
+
+def exclude_reason(title, name=""):
+    if FUND_CLOSE.search(title) or FUND_FUNDS.search(title):
+        return "a VC fund, not a company round"
+    if name and NAME_IS_FIRM.search(name) and RAISE_VERB.search(title):
+        return "a VC fund, not a company round"
+    if CANCELLED.search(title):
+        return "a cancelled or withdrawn round, not a completed one"
+    if ACCELERATOR.search(title):
+        return "an accelerator cohort, not one company"
+    if RUMOR.search(title):
+        return "a rumoured round, not an announced one"
+    return None
+
+
+# ----------------------------------------------------------------------------- name scrubbing (ported)
+APOS = "'’‘´"
+LEAD = [
+    r"^(exclusive|breaking|update|report)\s*[:\-]\s*",
+    r"^[A-Z][\w.\-]+(?:\s+[A-Z][\w.\-]+)?[" + APOS + r"]s\s+\w+\s+(?=[A-Z0-9])",
+    r"^[A-Z][\w\-]+[" + APOS + r"]s\s+(?=[A-Z0-9])",
+    r"^[\w\-]+-based\s+(?=[A-Z0-9])",
+    r"^(the\s+)?[\w\-]+\s+(startup|scale-?up|company|firm|spin-?out|unicorn|vendor|platform|"
+    r"maker|developer|provider|giant)\s+(?=[A-Z0-9])",
+    r"^[A-Z]{2,}\s+[A-Z][\w\-]+\s+spin-?out\s+(?=[A-Z0-9])",
+    r"^(ai|agtech|fintech|healthtech|insurtech|proptech|climatetech|deeptech|cybersecurity|"
+    r"security|defence|defense|biotech|edtech|foodtech|legaltech|regtech)\s+(?=[A-Z0-9])",
+    r"^(dutch|german|french|british|italian|spanish|swedish|danish|finnish|norwegian|swiss|"
+    r"polish|indian|israeli|us|uk)\s+(?=[A-Z0-9])",
+]
+TRAIL = r"\s+(reportedly|exclusively|said to|apparently|officially|finally|just|now)$"
+NAME_TAIL = re.compile(r"\s+(hits?|jumps?|leaps?|soars?|reaches?|doubles?|tops?|"
+                       r"eyes?|opens?)\b.*$", re.I)
+NAME_LEAD = [
+    (re.compile(r"^unicorn alert:\s*", re.I), ""),
+    (re.compile(r"^[\w.\-]+(?:\s+and\s+[\w.\-]+)?\s+backer\s+", re.I), ""),
+    (re.compile(r"^[\w.&\-]+(?:\s+[\w.&\-]+)?\s+leads?\s+", re.I), ""),
+    (re.compile(r"^[\w.\-]+-backed\s+", re.I), ""),
+]
+POSS_FOUNDER = re.compile(r"^.*?[" + APOS + r"]s\s+(?=[A-Z])")
+POSS_TAIL = re.compile(r"[" + APOS + r"]s\s+[a-z$€£\d].*$")
+DESC_LEAD = {"ai", "british", "french", "german", "dutch", "spanish", "italian",
+             "european", "us", "uk", "u.s.", "american", "israeli", "indian",
+             "chinese", "korean", "japanese", "african", "swedish", "finnish",
+             "norwegian", "swiss", "canadian", "australian", "singaporean",
+             "austrian", "belgian", "irish", "polish", "portuguese", "danish",
+             "czech", "estonian", "latvian", "brazilian", "mexican", "emirati",
+             "saudi", "turkish", "greek", "ukrainian", "romanian", "nigerian",
+             "neocloud", "fintech", "insurtech", "healthtech", "biotech",
+             "deeptech", "proptech", "edtech", "adtech", "legaltech", "agritech",
+             "foodtech", "cleantech", "medtech", "regtech", "martech", "hrtech",
+             "startup", "spin-out", "spinout", "maker", "firm", "group", "based",
+             "backed", "crypto", "robotics", "quantum", "drone", "space", "gaming"}
+CLAUSE_LEAD = re.compile(r"^[^,]{1,55},\s+(?=[A-Z0-9])")
+
+
+def company(title):
+    """The subject of the sentence, up to the verb, with descriptive wrapping stripped."""
+    t = re.split(r"\b(raise[sd]?|secure[sd]?|closes?|lands?|bags?|nets?|scores?|announces?)\b",
+                 title, maxsplit=1, flags=re.I)[0]
+    t = t.strip(" ,:-–—")
+    for _ in range(4):
+        before = t
+        for pat in LEAD:
+            t = re.sub(pat, "", t, count=1, flags=re.I)
+        t = re.sub(TRAIL, "", t, flags=re.I)
+        if t == before:
+            break
+    return t.strip(" ,:-–—").strip()
+
+
+def scrub_name(name):
+    n = CLAUSE_LEAD.sub("", name, count=1)
+    toks = n.split()
+    i = 0
+    while i < len(toks) - 1 and toks[i].lower().strip(".,&") in DESC_LEAD:
+        i += 1
+    if i:
+        n = " ".join(toks[i:])
+    for rx, rep in NAME_LEAD:
+        n = rx.sub(rep, n, count=1)
+    n = POSS_FOUNDER.sub("", n, count=1)
+    n = NAME_TAIL.sub("", n)
+    n = POSS_TAIL.sub("", n)
+    n = re.sub(r"\s+(has|to|as|is|and|in|the|a|after|with|that|for)$", "", n, flags=re.I)
+    n = n.strip(" ,:-–—")
+    return n or name
+
+
+# ----------------------------------------------------------------------------- RSS + domain resolver (ported)
+import html as _html
+
+
+def items(xml):
+    for block in re.findall(r"<item[^>]*>(.*?)</item>", xml, re.S):
+        def tag(t):
+            m = re.search(rf"<{t}[^>]*>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</{t}>", block, re.S)
+            return _html.unescape(re.sub(r"<[^>]+>", "", m.group(1))).strip() if m else ""
+        yield {"title": tag("title"), "link": tag("link"), "date": tag("pubDate")}
+
+
+NEVER = {
+    "techcrunch.com", "eu-startups.com", "fintech.global", "finsmes.com", "geekwire.com",
+    "tech.eu", "techfundingnews.com",
+    "twitter.com", "x.com", "linkedin.com", "facebook.com", "instagram.com", "youtube.com",
+    "crunchbase.com", "wikipedia.org", "apple.com", "google.com", "play.google.com",
+    "wordpress.org", "gravatar.com", "feedburner.com", "prnewswire.com", "businesswire.com",
+    "medium.com", "substack.com", "github.com", "reddit.com", "bsky.app", "threads.net",
+    "yahoo.com", "bloomberg.com", "reuters.com", "forbes.com", "wsj.com", "ft.com",
+}
+STRIP = re.compile(r"[^a-z0-9]")
+
+
+def _host(url):
+    from urllib.parse import urlparse
+    try:
+        h = urlparse(url).netloc.lower()
+    except ValueError:
+        return ""
+    return h[4:] if h.startswith("www.") else h
+
+
+def registrable(h):
+    parts = h.split(".")
+    return ".".join(parts[-2:]) if len(parts) > 2 and len(parts[-2]) > 3 else h
+
+
+def candidates(html_text, article_host):
+    import collections
+    out = collections.Counter()
+    for m in re.finditer(r"href=[\"'](https?://[^\"'#?]+)", html_text, re.I):
+        h = _host(m.group(1))
+        if not h or h == article_host:
+            continue
+        base = registrable(h)
+        if base in NEVER or any(base.endswith("." + n) for n in NEVER):
+            continue
+        if base.endswith(".gov") or base.endswith(".edu"):
+            continue
+        out[base] += 1
+    return out
+
+
+def pick(cands, name):
+    key = STRIP.sub("", name.lower())
+    if not key:
+        return None, "no usable name"
+    scored = []
+    for dom, n in cands.items():
+        stem = STRIP.sub("", dom.rsplit(".", 1)[0])
+        if not stem:
+            continue
+        if stem == key:
+            score = 100
+        elif key.startswith(stem) or stem.startswith(key):
+            score = 80
+        elif key in stem or stem in key:
+            score = 60
+        else:
+            score = 0
+        if score:
+            scored.append((score, n, dom))
+    if not scored:
+        return None, f"no link resembling the company among {len(cands)} outbound domains"
+    scored.sort(reverse=True)
+    if len(scored) > 1 and scored[0][0] == scored[1][0]:
+        return None, f"ambiguous: {scored[0][2]} and {scored[1][2]} score the same"
+    return scored[0][2], f"matched on name, score {scored[0][0]}"
+
+
+# ----------------------------------------------------------------------------- mapping + find
+def _money(native, cur):
+    if not native:
+        return ""
+    if native >= 1e9:
+        s = f"{native / 1e9:.1f}".rstrip("0").rstrip(".") + "B"
+    elif native >= 1e6:
+        s = f"{native / 1e6:.0f}M"
+    elif native >= 1e3:
+        s = f"{native / 1e3:.0f}K"
+    else:
+        s = str(native)
+    return f"{cur}{s}"
+
+
+def _matched(name, rnd, money, feed_name):
+    bits = ["a funded software / tech company"]
+    if rnd and money:
+        bits.append(f"{rnd} round, {money}")
+    elif rnd:
+        bits.append(f"{rnd} round")
+    elif money:
+        bits.append(f"round of {money}")
+    bits.append(f"announced via {feed_name}")
+    rule = " — ".join([bits[0], ", ".join(bits[1:])]) if len(bits) > 1 else bits[0]
+    return rule[:300]
+
+
+def _day(pubdate):
+    return a_date(pubdate)
+
+
+def _days_before(iso, days):
+    from datetime import datetime, timedelta, timezone
+    d = datetime.fromisoformat(iso.replace("Z", "+00:00"))
+    d = (d if d.tzinfo else d.replace(tzinfo=timezone.utc)) - timedelta(days=days)
+    return d.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def find(context):
+    now = context["now"]
+    floor = a_date(_days_before(now, FIRST_RUN_DAYS))
+    cursor = the_cursor(context, {"seen": []}) or {}
+    seen = set(cursor.get("seen") or [])
+    by_domain, newseen, fetched = {}, [], 0
+    stop = False
+
+    for feed_name, url in FEEDS:
+        if stop:
+            break
+        try:
+            answer = fetch(url)
+        except Exception as e:
+            log.warning(f"{feed_name}: feed unreachable ({e})")
+            continue
+        if not answer.ok:
+            log.warning(f"{feed_name}: feed answered {answer.status}")
+            continue
+        its = list(items(answer.text()))
+        log.read(f"{feed_name}", len(its))
+        for it in its:
+            title, link = it["title"], it["link"]
+            if not link or link in seen:
+                continue
+            when = _day(it["date"]) or a_date(now)
+            if when < floor:
+                continue
+            if not RAISE.search(title):
+                continue
+            if FUND.search(title):
+                log.skipped(link, "a fund raising capital, not an operating company")
+                newseen.append(link)
+                continue
+            name = scrub_name(company(title))
+            if not (2 <= len(name) <= 70):
+                log.skipped(link, "no usable company name in the headline")
+                newseen.append(link)
+                continue
+            reason = exclude_reason(title, name)
+            if reason:
+                log.skipped(link, reason)
+                newseen.append(link)
+                continue
+            if fetched >= MAX_ARTICLES:
+                log.warning("hit the per-run article cap; the rest wait for the next run")
+                stop = True
+                break
+            try:
+                art = fetch(link)
+            except Exception as e:
+                log.skipped(link, f"article unreachable ({e})")
+                continue
+            fetched += 1
+            if not art.ok:
+                log.skipped(link, f"the article answered {art.status}")
+                newseen.append(link)
+                continue
+            dom, why = pick(candidates(art.text(), _host(link)), name)
+            newseen.append(link)
+            if not dom:
+                log.skipped(link, f"domain unresolved: {why}")
+                continue
+            native, cur, usd = amount(title)
+            rnd = round_name(SERIES.search(title).group(1).upper() if SERIES.search(title) else None, title)
+            ev = {
+                "what": ("Announced " + ((rnd + " ") if rnd else "") + "funding"
+                         + ((" (" + _money(native, cur) + ")") if native else "")),
+                "url": link,
+                "date": when,
+                "quote": title[:1000],
+            }
+            if dom in by_domain:
+                by_domain[dom]["evidence"].append(ev)
+            else:
+                by_domain[dom] = dict(
+                    domain=dom, name=name, matched=_matched(name, rnd, _money(native, cur), feed_name),
+                    evidence=[ev], segment="Startups & scaleups", score=(usd or None),
+                )
+
+    records = []
+    for fields in by_domain.values():
+        try:
+            records.append(a_prospect(**fields))
+        except ContractError as e:
+            records.append(e.record)
+    kept = (newseen + [s for s in seen if s not in set(newseen)])[:SEEN_KEPT]
+    return {"records": records, "cursor": {"seen": kept}}

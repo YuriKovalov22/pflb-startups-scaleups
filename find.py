@@ -115,11 +115,22 @@ CANCELLED = re.compile(r"\b(scrub(s|bed)?|scrap(s|ped)?|shelv(es|ed|ing)?|"
 ACCELERATOR = re.compile(r"\bstartups\s+raise[sd]?\b|\bFuture\s+\d{2}\b|"
                          r"\bunveils?\b.{0,45}\bstartups\b|\bcohort\b|"
                          r"\baccelerator\b.{0,30}\b(names?|unveils?|reveals?|picks?)\b", re.I)
+# The thing raising is itself a backer of other companies — a VC firm, not an operating company
+# ("Helsing backer Plural raises €1B…"). "backer" is the noun (the one who backs), not "backed".
+BACKER = re.compile(r"\bbacker\b.{0,24}\b(raises?|secures?|closes?|lands?|nets?|bags?)\b", re.I)
+# …or the money is explicitly to invest in OTHER companies ("raises $X to fund startups / moonshots").
+# Kept to clearly-VC objects (startups, companies, founders, moonshots…) so a company funding its
+# OWN expansion ("to fund its growth") is not caught.
+TO_INVEST = re.compile(r"\bto\s+(back|invest in|fund|deploy into|bet on)\b.{0,50}"
+                       r"\b(startups?|founders?|other compan(y|ies)|portfolio|"
+                       r"early[- ]stage|ventures?|moonshots?)\b", re.I)
 
 
 def exclude_reason(title, name=""):
-    if FUND_CLOSE.search(title) or FUND_FUNDS.search(title):
+    if FUND_CLOSE.search(title) or FUND_FUNDS.search(title) or TO_INVEST.search(title):
         return "a VC fund, not a company round"
+    if BACKER.search(title):
+        return "a backer of other companies (a VC), not an operating company"
     if name and NAME_IS_FIRM.search(name) and RAISE_VERB.search(title):
         return "a VC fund, not a company round"
     if CANCELLED.search(title):

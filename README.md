@@ -12,14 +12,19 @@ one function, `find`, run by Tommos on a schedule, in a sandbox, checked record 
 
 1. **Reads public funding-news feeds** (RSS): fintech.global, TechCrunch (venture / fintech /
    security), EU-Startups, tech.eu, techfundingnews. No key.
-2. **Keeps real company rounds.** A rules-only filter drops the junk the pond learned to drop:
-   VC-fund closes, rumoured ("in talks to raise") rounds, cancelled / withdrawn raises, and
-   accelerator-cohort listicles ("X's startups raise €2bn"). Reasons go to the log.
-3. **Resolves the company's own domain** from the article's outbound links — the domain is the
-   identity, because names collide and domains do not. A round whose domain cannot be resolved is
-   skipped with its reason rather than guessed at (a wrong domain silently merges two companies).
+2. **Keeps real company rounds in profile.** A rules-only filter drops the junk the pond learned to
+   drop: VC-fund closes, rumoured ("in talks to raise") rounds, cancelled / withdrawn raises, and
+   accelerator-cohort listicles ("X's startups raise €2bn"); and a conservative source-profile
+   filter drops a round whose headline clearly belongs to a non-software sector (a sports league,
+   a brewery, a fashion label...). Reasons go to the log.
+3. **Resolves the company's domain and name together** from the article's outbound links — the one
+   outbound domain whose own stem matches a run of words in the headline gives both: the domain is
+   the identity (names collide, domains do not) and those same words are the company's real name,
+   not a scrubbed headline. A round whose domain and name cannot be resolved with confidence is
+   skipped with its reason rather than guessed at — better no record than a headline for a name.
 4. **Gives back a prospect**: `domain`, `name`, the round as `evidence` (headline, link, date,
-   verbatim quote), `segment` = "Startups & scaleups", and `score` = the round size in USD.
+   verbatim quote), and `segment` = "Startups & scaleups". **No score** — the module gives no
+   estimate of a company; the size of the round is a fact carried by the evidence, not a score.
 
 No model, no key, deterministic. It reads only the feeds and the articles they link to — **never a
 company's own website**, so the host list stays fixed and small.

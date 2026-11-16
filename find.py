@@ -131,6 +131,27 @@ def exclude_reason(title, name=""):
     return None
 
 
+# ----------------------------------------------------------------------------- the source profile (software / tech)
+# The source is "funded software / tech companies". The feeds are tech-leaning, so this is a
+# conservative NEGATIVE filter: it drops a round whose headline clearly belongs to a non-software
+# sector (a sports league, a brewery, a fashion label, a hotel, a property developer...), and
+# leaves fintech / healthtech / SaaS / deep-tech alone. It is deliberately not a positive "must be
+# software" test — that would wrongly drop the many tech companies whose headline names no sector.
+OFF_PROFILE = re.compile(
+    r"\b(climbing|football|soccer|basketball|baseball|ice\s?hockey|rugby|cricket|tennis|golf|"
+    r"motorsport|racing\s+team|athletics?|sports?\s+(league|team|club|franchise)|\bleague\b|e?sports?|"
+    r"brewery|brewing|distiller(y|ies)|winery|vineyard|restaurant|cafe|coffee\s+(shop|chain|brand)|"
+    r"beverage|bakery|confectioner|"
+    r"apparel|fashion|footwear|sneaker|clothing|cosmetics?|skincare|makeup|perfume|jewell?ery|"
+    r"hotel|resort|hospitality|"
+    r"real\s?estate|property\s+(developer|development)|homebuilder|house\s?builder|"
+    r"cannabis|dispensary|winemaker)\b", re.I)
+
+
+def off_profile(title, name=""):
+    return bool(OFF_PROFILE.search(title) or (name and OFF_PROFILE.search(name)))
+
+
 # ----------------------------------------------------------------------------- name scrubbing (ported)
 APOS = "'’‘´"
 LEAD = [
@@ -259,31 +280,95 @@ def candidates(html_text, article_host):
     return out
 
 
-def pick(cands, name):
-    key = STRIP.sub("", name.lower())
-    if not key:
-        return None, "no usable name"
-    scored = []
-    for dom, n in cands.items():
-        stem = STRIP.sub("", dom.rsplit(".", 1)[0])
-        if not stem:
+# The headline rarely IS the company's name: the subject can be the backer ("CapitalG back
+# Fractile …"), a descriptor can wrap it ("defencetech UFORCE …", "German startup Daisytuner …"),
+# or the name sits deep in the sentence ("$500M funding round in Agile Robots"). Scrubbing the
+# headline down to a name is lossy, and a wrong name becomes a card title, a letter's greeting and
+# a page title. So the name and the domain are resolved TOGETHER: the one outbound domain whose
+# own stem matches a run of words in the headline gives both — the domain is the identity, and
+# those same words are the company's real name. No confident match → no record (better than a
+# headline). This also recovers rounds the old name-first scrub lost ("domain unresolved").
+_WORD = re.compile(r"[A-Za-z0-9][A-Za-z0-9.&'’\-]*")
+_NAME_STOP = {
+    "the", "a", "an", "and", "of", "to", "in", "for", "with", "at", "on", "by", "from", "its",
+    "has", "have", "after", "amid", "as", "is", "it", "that", "this", "new",
+    "raise", "raises", "raised", "raising", "secure", "secures", "secured", "close", "closes",
+    "closed", "land", "lands", "landed", "bag", "bags", "net", "nets", "score", "scores",
+    "announce", "announces", "announced", "back", "backs", "backed", "backer", "lead", "leads",
+    "led", "invest", "invests", "funding", "fund", "round", "series", "seed", "pre", "valuation",
+    "valued", "worth", "startup", "scaleup", "scale-up", "company", "firm", "maker", "million",
+    "billion", "bn", "launches", "launch",
+}
+
+
+def _name_windows(title):
+    """Runs of up to 4 adjacent name-like words in the headline, longest first per start, each as
+    (text, squashed-lowercase). A name-like word starts with a capital or digit (or is all-caps)
+    and is not a funding/stopword — so 'Agile Robots', 'UFORCE', 'Blue J' qualify, 'raises' does not."""
+    toks = _WORD.findall(title)
+
+    def namey(w):
+        return bool(w) and (w[0].isupper() or w[0].isdigit() or w.isupper()) and w.lower().strip(".") not in _NAME_STOP
+
+    n = len(toks)
+    for i in range(n):
+        if not namey(toks[i]):
             continue
-        if stem == key:
-            score = 100
-        elif key.startswith(stem) or stem.startswith(key):
-            score = 80
-        elif key in stem or stem in key:
-            score = 60
-        else:
-            score = 0
-        if score:
-            scored.append((score, n, dom))
-    if not scored:
-        return None, f"no link resembling the company among {len(cands)} outbound domains"
-    scored.sort(reverse=True)
-    if len(scored) > 1 and scored[0][0] == scored[1][0]:
-        return None, f"ambiguous: {scored[0][2]} and {scored[1][2]} score the same"
-    return scored[0][2], f"matched on name, score {scored[0][0]}"
+        run = []
+        for j in range(i, min(i + 4, n)):
+            if not namey(toks[j]):
+                break
+            run.append(toks[j])
+        for k in range(len(run), 0, -1):
+            text = " ".join(run[:k])
+            sq = STRIP.sub("", text.lower())
+            if sq:
+                yield text, sq
+
+
+def _stem_quality(stem_sq, sq):
+    if sq == stem_sq:
+        return 100
+    if len(sq) >= 4 and (stem_sq.startswith(sq) or sq.startswith(stem_sq)):
+        return 85
+    if len(sq) >= 5 and (sq in stem_sq or stem_sq in sq):
+        return 65
+    return 0
+
+
+def _clean_name(text):
+    n = re.sub(r"\s+", " ", text).strip(" ,:;–—-" + APOS + '"“”')
+    n = POSS_TAIL.sub("", n).strip()
+    return n
+
+
+def resolve(title, cands):
+    """Return (domain, name, why). The domain is the outbound link whose stem best matches a name in
+    the headline; the name is those matched words. None when nothing matches with confidence."""
+    windows = list(_name_windows(title))
+    best = None  # (quality, outbound_count, -len(dom), dom, name)
+    for dom, cnt in cands.items():
+        stem_sq = STRIP.sub("", dom.rsplit(".", 1)[0])
+        if len(stem_sq) < 3:
+            continue
+        local = None  # (quality, len(sq), name)
+        for text, sq in windows:
+            q = _stem_quality(stem_sq, sq)
+            if q and (local is None or q > local[0] or (q == local[0] and len(sq) < local[1])):
+                local = (q, len(sq), text)
+        if local:
+            cand = (local[0], cnt, -len(dom), dom, local[2])
+            if best is None or cand > best:
+                best = cand
+    if best is None:
+        return None, None, f"no outbound domain matches a name in the headline (of {len(cands)})"
+    q, cnt, _neg, dom, name = best
+    if q < 65:
+        return None, None, "only a weak name/domain match"
+    name = _clean_name(name)
+    if not (2 <= len(name) <= 70):
+        return None, None, "the matched name did not clean up"
+    return dom, name, f"{dom} matches «{name}» in the headline (q{q})"
 
 
 # ----------------------------------------------------------------------------- mapping + find
@@ -350,60 +435,73 @@ def find(context):
             title, link = it["title"], it["link"]
             if not link or link in seen:
                 continue
-            when = _day(it["date"]) or a_date(now)
-            if when < floor:
-                continue
-            if not RAISE.search(title):
-                continue
-            if FUND.search(title):
-                log.skipped(link, "a fund raising capital, not an operating company")
-                newseen.append(link)
-                continue
-            name = scrub_name(company(title))
-            if not (2 <= len(name) <= 70):
-                log.skipped(link, "no usable company name in the headline")
-                newseen.append(link)
-                continue
-            reason = exclude_reason(title, name)
-            if reason:
-                log.skipped(link, reason)
-                newseen.append(link)
-                continue
-            if fetched >= MAX_ARTICLES:
-                log.warning("hit the per-run article cap; the rest wait for the next run")
-                stop = True
-                break
+            # One bad item never aborts the run — a daily source must keep collecting the rest.
             try:
-                art = fetch(link)
+                when = _day(it["date"]) or a_date(now)
+                if when < floor:
+                    continue
+                if not RAISE.search(title):
+                    continue
+                if FUND.search(title):
+                    log.skipped(link, "a fund raising capital, not an operating company")
+                    newseen.append(link)
+                    continue
+                rough = scrub_name(company(title))      # a rough subject, only for the cheap pre-fetch gates
+                if not (2 <= len(rough) <= 90):
+                    log.skipped(link, "no company in the headline")
+                    newseen.append(link)
+                    continue
+                reason = exclude_reason(title, rough)
+                if reason:
+                    log.skipped(link, reason)
+                    newseen.append(link)
+                    continue
+                if off_profile(title, rough):
+                    log.skipped(link, "a non-software sector, outside this source's profile")
+                    newseen.append(link)
+                    continue
+                if fetched >= MAX_ARTICLES:
+                    log.warning("hit the per-run article cap; the rest wait for the next run")
+                    stop = True
+                    break
+                try:
+                    art = fetch(link)
+                except Exception as e:
+                    log.skipped(link, f"article unreachable ({e})")
+                    continue
+                fetched += 1
+                if not art.ok:
+                    log.skipped(link, f"the article answered {art.status}")
+                    newseen.append(link)
+                    continue
+                dom, name, why = resolve(title, candidates(art.text(), _host(link)))
+                newseen.append(link)
+                if not dom:
+                    log.skipped(link, f"domain unresolved: {why}")
+                    continue
+                if off_profile(title, name):          # the resolved name may name a sector the headline did not
+                    log.skipped(link, "a non-software sector, outside this source's profile")
+                    continue
+                native, cur, _usd = amount(title)
+                rnd = round_name(SERIES.search(title).group(1).upper() if SERIES.search(title) else None, title)
+                ev = {
+                    "what": ("Announced " + ((rnd + " ") if rnd else "") + "funding"
+                             + ((" (" + _money(native, cur) + ")") if native else "")),
+                    "url": link,
+                    "date": when,
+                    "quote": title[:1000],
+                }
+                if dom in by_domain:
+                    by_domain[dom]["evidence"].append(ev)
+                else:
+                    by_domain[dom] = dict(
+                        domain=dom, name=name, matched=_matched(name, rnd, _money(native, cur), feed_name),
+                        evidence=[ev], segment="Startups & scaleups",
+                    )   # no score: the module gives no estimate of a company; the round is a fact of the evidence
             except Exception as e:
-                log.skipped(link, f"article unreachable ({e})")
-                continue
-            fetched += 1
-            if not art.ok:
-                log.skipped(link, f"the article answered {art.status}")
+                log.skipped(link, f"could not be read ({type(e).__name__})")
                 newseen.append(link)
                 continue
-            dom, why = pick(candidates(art.text(), _host(link)), name)
-            newseen.append(link)
-            if not dom:
-                log.skipped(link, f"domain unresolved: {why}")
-                continue
-            native, cur, usd = amount(title)
-            rnd = round_name(SERIES.search(title).group(1).upper() if SERIES.search(title) else None, title)
-            ev = {
-                "what": ("Announced " + ((rnd + " ") if rnd else "") + "funding"
-                         + ((" (" + _money(native, cur) + ")") if native else "")),
-                "url": link,
-                "date": when,
-                "quote": title[:1000],
-            }
-            if dom in by_domain:
-                by_domain[dom]["evidence"].append(ev)
-            else:
-                by_domain[dom] = dict(
-                    domain=dom, name=name, matched=_matched(name, rnd, _money(native, cur), feed_name),
-                    evidence=[ev], segment="Startups & scaleups", score=(usd or None),
-                )
 
     records = []
     for fields in by_domain.values():

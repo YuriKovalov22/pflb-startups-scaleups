@@ -12,21 +12,34 @@
           "quote": "Imprint raises $130m as AI reshapes brand loyalty"
         }
       ],
-      "segment": "Startups & scaleups"
+      "segment": "Startups & scaleups",
+      "facts": {
+        "source": "fintech.global",
+        "amount": {
+          "amount": 130000000,
+          "currency": "USD"
+        },
+        "announced": "2026-11-12"
+      }
     },
     {
       "domain": "nagaris.com",
       "name": "Nagaris",
-      "matched": "a funded software / tech company — Seed round, $1M, announced via fintech.global",
+      "matched": "a funded software / tech company — Seed round, announced via fintech.global",
       "evidence": [
         {
-          "what": "Announced Seed funding ($1M)",
+          "what": "Announced Seed funding",
           "url": "https://fintech.global/2026/11/12/nagaris-secures-a1-26m-seed-for-ai-accounting-platform/?utm_source=rss&utm_medium=rss&utm_campaign=nagaris-secures-a1-26m-seed-for-ai-accounting-platform",
           "date": "2026-11-12",
           "quote": "Nagaris secures A$1.26m seed for AI accounting platform"
         }
       ],
-      "segment": "Startups & scaleups"
+      "segment": "Startups & scaleups",
+      "facts": {
+        "source": "fintech.global",
+        "round": "Seed",
+        "announced": "2026-11-12"
+      }
     },
     {
       "domain": "marblegroup.xyz",
@@ -40,7 +53,16 @@
           "quote": "Marble raises $11m seed to finance AI compute"
         }
       ],
-      "segment": "Startups & scaleups"
+      "segment": "Startups & scaleups",
+      "facts": {
+        "source": "fintech.global",
+        "round": "Seed",
+        "amount": {
+          "amount": 11000000,
+          "currency": "USD"
+        },
+        "announced": "2026-11-12"
+      }
     },
     {
       "domain": "finitestate.io",
@@ -54,7 +76,15 @@
           "quote": "Finite State raises $27m to secure firmware before attackers do"
         }
       ],
-      "segment": "Startups & scaleups"
+      "segment": "Startups & scaleups",
+      "facts": {
+        "source": "fintech.global",
+        "amount": {
+          "amount": 27000000,
+          "currency": "USD"
+        },
+        "announced": "2026-11-12"
+      }
     },
     {
       "domain": "bay.io",
@@ -68,7 +98,15 @@
           "quote": "Bay raises $50m as AI agents test enterprise security limits"
         }
       ],
-      "segment": "Startups & scaleups"
+      "segment": "Startups & scaleups",
+      "facts": {
+        "source": "fintech.global",
+        "amount": {
+          "amount": 50000000,
+          "currency": "USD"
+        },
+        "announced": "2026-11-12"
+      }
     }
   ],
   "cursor": {

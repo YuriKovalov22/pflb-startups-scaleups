@@ -4,11 +4,46 @@
   "title": "Startups & scaleups — funded software companies",
   "about": "Companies that have just announced a funding round, read from public funding-news feeds. A rules-only filter keeps real company rounds (dropping VC funds, rumours, cancelled raises and cohort listicles) and resolves each company's own domain. No key, no model.",
   "kind": "prospect",
-  "contract": { "version": 1 },
+  "contract": {
+    "version": 1
+  },
   "entry": "find.py",
-  "sdk": { "version": "0.1.0" },
-  "schedule": { "every_minutes": 720 },
+  "sdk": {
+    "version": "0.2.0"
+  },
+  "schedule": {
+    "every_minutes": 720
+  },
   "secrets": [],
-  "hosts": ["fintech.global", "techcrunch.com", "www.eu-startups.com", "eu-startups.com", "tech.eu", "techfundingnews.com"],
-  "time_limit_seconds": 180
+  "hosts": [
+    "fintech.global",
+    "techcrunch.com",
+    "www.eu-startups.com",
+    "eu-startups.com",
+    "tech.eu",
+    "techfundingnews.com"
+  ],
+  "time_limit_seconds": 180,
+  "facts": [
+    {
+      "key": "round",
+      "label": "Round",
+      "kind": "text"
+    },
+    {
+      "key": "amount",
+      "label": "Amount",
+      "kind": "money"
+    },
+    {
+      "key": "announced",
+      "label": "Announced",
+      "kind": "date"
+    },
+    {
+      "key": "source",
+      "label": "Source",
+      "kind": "text"
+    }
+  ]
 }

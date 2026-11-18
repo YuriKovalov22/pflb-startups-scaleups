@@ -25,6 +25,11 @@ one function, `find`, run by Tommos on a schedule, in a sandbox, checked record 
 4. **Gives back a prospect**: `domain`, `name`, the round as `evidence` (headline, link, date,
    verbatim quote), and `segment` = "Startups & scaleups". **No score** — the module gives no
    estimate of a company; the size of the round is a fact carried by the evidence, not a score.
+5. **Names four facts** (the manifest declares them; a card shows the first two): `round`
+   (Seed, Series A…), `amount` (the sum and its currency), `announced` (the day) and `source`
+   (the feed). A fact the headline does not give is left out rather than filled in. An amount is
+   named only where its currency is certain — "A$1.26m" is not dollars, so that round carries the
+   stage and the day, and the sum stays in the quoted headline.
 
 No model, no key, deterministic. It reads only the feeds and the articles they link to — **never a
 company's own website**, so the host list stays fixed and small.

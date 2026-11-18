@@ -69,6 +69,16 @@ def round_name(series, headline):
 MULT = {"k": 1e3, "m": 1e6, "million": 1e6, "b": 1e9, "bn": 1e9, "billion": 1e9}
 TO_USD = {"$": 1.0, "€": 1.08, "£": 1.27}
 AMOUNT = re.compile(r"([$€£])\s?(\d+(?:\.\d+)?)\s*(k|m|million|bn|b|billion)?", re.I)
+# The ISO code behind a bare symbol. A prefixed symbol (A$, C$, S$, NZ$, HK$, R$) names another
+# currency altogether, so the code is left unknown rather than guessed: the money fact is a claim.
+ISO = {"$": "USD", "€": "EUR", "£": "GBP"}
+
+
+def _iso(title, m):
+    """The ISO code of the matched amount, or None when the symbol carries a letter before it."""
+    if title[max(0, m.start() - 1):m.start()].isalnum():
+        return None
+    return ISO.get(m.group(1))
 
 
 def _is_valuation(title, m):
@@ -86,13 +96,13 @@ def _raise_score(title, m):
 def amount(title):
     ms = list(AMOUNT.finditer(title))
     if not ms:
-        return None, None, None
+        return None, None, None, None
     cands = [m for m in ms if not _is_valuation(title, m)] or ms
     cands.sort(key=lambda m: (-_raise_score(title, m), m.start()))
     m = cands[0]
     cur = m.group(1)
     v = float(m.group(2)) * MULT.get((m.group(3) or "").lower(), 1)
-    return round(v), cur, round(v * TO_USD.get(cur, 1.0))
+    return round(v), cur, round(v * TO_USD.get(cur, 1.0)), _iso(title, m)
 
 
 # ----------------------------------------------------------------------------- the junk filter (ported)
@@ -493,21 +503,35 @@ def find(context):
                 if off_profile(title, name):          # the resolved name may name a sector the headline did not
                     log.skipped(link, "a non-software sector, outside this source's profile")
                     continue
-                native, cur, _usd = amount(title)
+                native, cur, _usd, iso = amount(title)
                 rnd = round_name(SERIES.search(title).group(1).upper() if SERIES.search(title) else None, title)
+                # An amount is named only where its currency is certain: "A$1.26m" is not dollars,
+                # so the sum is left to the headline in the quote rather than stated as a figure.
+                money = _money(native, cur) if (native and iso) else None
                 ev = {
                     "what": ("Announced " + ((rnd + " ") if rnd else "") + "funding"
-                             + ((" (" + _money(native, cur) + ")") if native else "")),
+                             + ((" (" + money + ")") if money else "")),
                     "url": link,
                     "date": when,
                     "quote": title[:1000],
                 }
+                # The facts the manifest names, so a card shows the round and the amount without
+                # reading the evidence. A fact nobody could read from the headline is left out.
+                facts = {"source": feed_name}
+                if rnd:
+                    facts["round"] = rnd
+                if money:
+                    facts["amount"] = {"amount": native, "currency": iso}
+                if when:
+                    facts["announced"] = when
                 if dom in by_domain:
                     by_domain[dom]["evidence"].append(ev)
+                    for k, v in facts.items():      # a second article fills only what the first did not know
+                        by_domain[dom]["facts"].setdefault(k, v)
                 else:
                     by_domain[dom] = dict(
-                        domain=dom, name=name, matched=_matched(name, rnd, _money(native, cur), feed_name),
-                        evidence=[ev], segment="Startups & scaleups",
+                        domain=dom, name=name, matched=_matched(name, rnd, money, feed_name),
+                        evidence=[ev], segment="Startups & scaleups", facts=facts,
                     )   # no score: the module gives no estimate of a company; the round is a fact of the evidence
             except Exception as e:
                 log.skipped(link, f"could not be read ({type(e).__name__})")

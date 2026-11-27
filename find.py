@@ -29,8 +29,10 @@ FEEDS = [
     ("techcrunch-venture", "https://techcrunch.com/category/venture/feed/"),
     ("techcrunch-fintech", "https://techcrunch.com/category/fintech/feed/"),
     ("techcrunch-security", "https://techcrunch.com/category/security/feed/"),
-    ("therecursive", "https://www.therecursive.com/rss/"),   # CEE startups; replaced eu-startups in v0.1.4:
-                                                            # its feed answered 403 to 17 of 26 runs, 15-27 Nov 2026
+    ("eu-startups", "https://www.eu-startups.com/feed/"),   # answers 403 to ~2 runs in 3 from the cloud (15-27 Nov
+                                                            # 2026); kept: its ~3-day feed outlives the misses, and
+                                                            # it carries Western European rounds no other feed has
+    ("therecursive", "https://www.therecursive.com/rss/"),   # Central and Eastern European rounds, since v0.1.4
     ("tech.eu", "https://tech.eu/feed/"),
     ("techfundingnews", "https://techfundingnews.com/feed/"),
 ]

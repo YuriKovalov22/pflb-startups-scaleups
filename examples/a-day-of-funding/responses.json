@@ -15,6 +15,10 @@
     "status": 200,
     "file": "empty-feed.xml"
   },
+  "https://www.eu-startups.com/feed/": {
+    "status": 200,
+    "file": "empty-feed.xml"
+  },
   "https://www.therecursive.com/rss/": {
     "status": 200,
     "file": "empty-feed.xml"

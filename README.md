@@ -11,7 +11,7 @@ one function, `find`, run by Tommos on a schedule, in a sandbox, checked record 
 ## How it works
 
 1. **Reads public funding-news feeds** (RSS): fintech.global, TechCrunch (venture / fintech /
-   security), EU-Startups, tech.eu, techfundingnews. No key.
+   security), The Recursive (Central and Eastern Europe), tech.eu, techfundingnews. No key.
 2. **Keeps real company rounds in profile.** A rules-only filter drops the junk the pond learned to
    drop: VC-fund closes, rumoured ("in talks to raise") rounds, cancelled / withdrawn raises, and
    accelerator-cohort listicles ("X's startups raise €2bn"); and a conservative source-profile

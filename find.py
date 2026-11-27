@@ -29,7 +29,8 @@ FEEDS = [
     ("techcrunch-venture", "https://techcrunch.com/category/venture/feed/"),
     ("techcrunch-fintech", "https://techcrunch.com/category/fintech/feed/"),
     ("techcrunch-security", "https://techcrunch.com/category/security/feed/"),
-    ("eu-startups", "https://www.eu-startups.com/feed/"),
+    ("therecursive", "https://www.therecursive.com/rss/"),   # CEE startups; replaced eu-startups in v0.1.4:
+                                                            # its feed answered 403 to 17 of 26 runs, 15-27 Nov 2026
     ("tech.eu", "https://tech.eu/feed/"),
     ("techfundingnews", "https://techfundingnews.com/feed/"),
 ]
@@ -260,7 +261,7 @@ def items(xml):
 
 
 NEVER = {
-    "techcrunch.com", "eu-startups.com", "fintech.global", "finsmes.com", "geekwire.com",
+    "techcrunch.com", "eu-startups.com", "therecursive.com", "fintech.global", "finsmes.com", "geekwire.com",
     "tech.eu", "techfundingnews.com",
     "twitter.com", "x.com", "linkedin.com", "facebook.com", "instagram.com", "youtube.com",
     "crunchbase.com", "wikipedia.org", "apple.com", "google.com", "play.google.com",

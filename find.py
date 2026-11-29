@@ -91,12 +91,19 @@ def _is_valuation(title, m):
             or "valuation" in before or "worth" in before)
 
 
+REVENUE_WORD = re.compile(r"\b(?:revenue|arr|sales|turnover|run[- ]rate|bookings|income)\b((?:\W+\w+){0,3}?)\W*$")
+RAISED_WORD = re.compile(r"\b(?:rais|secur|clos|land|bag|net|round|series|fund|invest|back|seed)", re.I)
+
+
 def _is_revenue(title, m):
-    """A figure the headline names as the company's revenue, not money raised ("annualised revenue hits $700M")."""
-    before = title[max(0, m.start() - 30):m.start()]
+    """A figure the headline names as the company's revenue, not money raised ("annualised revenue hits $700M").
+    The revenue word stands at most three words before the figure, with no word of a raise between them:
+    "Sales AI startup Acme raises $12M" and "Fixed income fintech Acme closes $30M" are rounds."""
+    before = title[max(0, m.start() - 40):m.start()]
     before = AMOUNT.split(before)[-1].lower()   # only the words since the figure before it, if any
     after = title[m.end():m.end() + 12].lower()
-    return bool(re.search(r"\b(?:revenue|arr|sales|turnover|run[- ]rate|bookings|income)\b", before)
+    w = REVENUE_WORD.search(before)
+    return bool((w and not RAISED_WORD.search(w.group(1)))
                 or re.search(r"^\s*(?:in\s+)?(?:arr|revenue|of revenue|in revenue|in sales)\b", after))
 
 

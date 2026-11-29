@@ -27,6 +27,17 @@ def test_a_real_round_keeps_its_amount():
     assert find.amount("Supertake raises $20M to let AI agents turn your market predictions into stock portfolios")[0] == 20_000_000
     assert find.amount("Halvhome raises $20m at a $100m valuation")[0] == 20_000_000
 
+def test_a_word_of_revenue_before_a_raise_keeps_the_round():
+    # A company's sector or product named by a word of revenue is no revenue figure (v0.1.7 dropped these).
+    assert find.amount("Sales AI startup Acme raises $12M")[0] == 12_000_000
+    assert find.amount("Revenue intelligence firm Acme lands $225M Series F")[0] == 225_000_000
+    assert find.amount("Restaurant bookings platform Acme raises $8M")[0] == 8_000_000
+    assert find.amount("Fixed income fintech Acme closes $30M round")[0] == 30_000_000
+    assert find.amount("ARR platform Acme raises $15M seed")[0] == 15_000_000
+    assert find.amount("Acme hits $10M ARR, raises $40M Series B")[0] == 40_000_000
+    assert find.amount("Acme raises $40M as revenue hits $10M")[0] == 40_000_000
+    assert find.amount("Acme's revenue of $50M tops its rivals")[0] is None
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

@@ -13,7 +13,7 @@ one function, `find`, run by Tommos on a schedule, in a sandbox, checked record 
 1. **Reads public funding-news feeds** (RSS): fintech.global, TechCrunch (venture / fintech /
    security), EU-Startups, The Recursive (Central and Eastern Europe), tech.eu, techfundingnews. No key.
 2. **Keeps real company rounds in profile.** A rules-only filter drops the junk the pond learned to
-   drop: VC-fund closes, rumoured ("in talks to raise") rounds, cancelled / withdrawn raises, and
+   drop: VC-fund closes, rumoured ("in talks", "in early talks to raise") rounds, cancelled / withdrawn raises, and
    accelerator-cohort listicles ("X's startups raise €2bn"); and a conservative source-profile
    filter drops a round whose headline clearly belongs to a non-software sector (a sports league,
    a brewery, a fashion label...). Reasons go to the log.
@@ -28,6 +28,8 @@ one function, `find`, run by Tommos on a schedule, in a sandbox, checked record 
 5. **Names four facts** (the manifest declares them; a card shows the first two): `round`
    (Seed, Series A…), `amount` (the sum and its currency), `announced` (the day) and `source`
    (the feed). A fact the headline does not give is left out rather than filled in. An amount is
+   money raised: a figure the headline names as a valuation or as revenue ("annualised revenue
+   hits $700M") is no amount of a round, and with no other figure the round carries no amount. It is
    named only where its currency is certain — "A$1.26m" is not dollars, so that round carries the
    stage and the day, and the sum stays in the quoted headline.
 

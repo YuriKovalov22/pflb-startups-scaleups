@@ -91,6 +91,22 @@ def _is_valuation(title, m):
             or "valuation" in before or "worth" in before)
 
 
+REVENUE_WORD = re.compile(r"\b(?:revenue|arr|sales|turnover|run[- ]rate|bookings|income)\b((?:\W+\w+){0,3}?)\W*$")
+RAISED_WORD = re.compile(r"\b(?:rais|secur|clos|land|bag|net|round|series|fund|invest|back|seed)", re.I)
+
+
+def _is_revenue(title, m):
+    """A figure the headline names as the company's revenue, not money raised ("annualised revenue hits $700M").
+    The revenue word stands at most three words before the figure, with no word of a raise between them:
+    "Sales AI startup Acme raises $12M" and "Fixed income fintech Acme closes $30M" are rounds."""
+    before = title[max(0, m.start() - 40):m.start()]
+    before = AMOUNT.split(before)[-1].lower()   # only the words since the figure before it, if any
+    after = title[m.end():m.end() + 12].lower()
+    w = REVENUE_WORD.search(before)
+    return bool((w and not RAISED_WORD.search(w.group(1)))
+                or re.search(r"^\s*(?:in\s+)?(?:arr|revenue|of revenue|in revenue|in sales)\b", after))
+
+
 def _raise_score(title, m):
     ctx = title[max(0, m.start() - 26):m.end() + 20].lower()
     return 2 if re.search(r"raise|secure|close|land|bag|net|score|round|series|funding|invest|back", ctx) else 0
@@ -100,7 +116,11 @@ def amount(title):
     ms = list(AMOUNT.finditer(title))
     if not ms:
         return None, None, None, None
-    cands = [m for m in ms if not _is_valuation(title, m)] or ms
+    # Only money raised is the round's amount: a valuation or a revenue figure is no round, and with no other figure
+    # the headline names no amount (the card then shows none rather than another figure as the round).
+    cands = [m for m in ms if not _is_valuation(title, m) and not _is_revenue(title, m)]
+    if not cands:
+        return None, None, None, None
     cands.sort(key=lambda m: (-_raise_score(title, m), m.start()))
     m = cands[0]
     cur = m.group(1)
@@ -118,7 +138,7 @@ FUND_CLOSE = re.compile(
     r"\b(raises?|lands?|closes?)\b.{0,30}\bto (back|invest)\b", re.I)
 NAME_IS_FIRM = re.compile(r"\b(ventures?|venture partners|vc)\b", re.I)
 RAISE_VERB = re.compile(r"\b(closes?|raises?|lands?|secures?)\b", re.I)
-RUMOR = re.compile(r"\bin talks\b|reportedly|could raise|is said to|rumou?red|"
+RUMOR = re.compile(r"\bin (?:early |advanced |final |preliminary )?talks\b|reportedly|could raise|is said to|rumou?red|"
                    r"plans to raise|in discussions", re.I)
 FUND_FUNDS = re.compile(r"\b(new|fresh|additional)\s+funds\b", re.I)
 CANCELLED = re.compile(r"\b(scrub(s|bed)?|scrap(s|ped)?|shelv(es|ed|ing)?|"

@@ -12,3 +12,4 @@ jobs:
       - run: npm install
       - run: pip install -r requirements.txt
       - run: npx tommos-module check . --entry find.py
+      - run: python3 -I test_the_round_is_money_raised.py

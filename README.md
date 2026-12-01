@@ -10,11 +10,11 @@ one function, `find`, run by Tommos on a schedule, in a sandbox, checked record 
 
 ## How it works
 
-1. **Reads public funding-news feeds** (RSS): fintech.global, TechCrunch (venture / fintech /
+1. **Reads public funding-news feeds** (RSS): The SaaS News (read first: it holds about a day), fintech.global, TechCrunch (venture / fintech /
    security), EU-Startups, The Recursive (Central and Eastern Europe), tech.eu, techfundingnews. No key.
 2. **Keeps real company rounds in profile.** A rules-only filter drops the junk the pond learned to
    drop: VC-fund closes, rumoured ("in talks", "in early talks to raise") rounds, cancelled / withdrawn raises, and
-   accelerator-cohort listicles ("X's startups raise €2bn"); and a conservative source-profile
+   accelerator-cohort listicles ("X's startups raise €2bn"), stock-market listings, task forces and charities; and a conservative source-profile
    filter drops a round whose headline clearly belongs to a non-software sector (a sports league,
    a brewery, a fashion label...). Reasons go to the log.
 3. **Resolves the company's domain and name together** from the article's outbound links — the one
@@ -50,7 +50,8 @@ company's own website**, so the host list stays fixed and small.
 | Constant | Default | Meaning |
 | --- | --- | --- |
 | `FIRST_RUN_DAYS` | `10` | how far back the very first run (no cursor) looks |
-| `MAX_ARTICLES` | `25` | article fetches per run, so a run stays inside the time limit |
+| `MAX_ARTICLES` | `40` | article fetches per run |
+| `MAX_SECONDS` | `120` | no new article after this, so a run stays inside the time limit |
 | `SEEN_KEPT` | `400` | article links remembered in the cursor, so old stories are not re-read |
 
 ## Develop

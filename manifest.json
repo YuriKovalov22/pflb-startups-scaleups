@@ -16,6 +16,7 @@
   },
   "secrets": [],
   "hosts": [
+    "www.thesaasnews.com",
     "fintech.global",
     "techcrunch.com",
     "www.eu-startups.com",

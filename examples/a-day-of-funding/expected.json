@@ -1,6 +1,29 @@
 {
   "records": [
     {
+      "domain": "quaylight.example",
+      "name": "Quaylight",
+      "matched": "a funded software / tech company — Series A round, $12M, announced via thesaasnews",
+      "evidence": [
+        {
+          "what": "Announced Series A funding ($12M)",
+          "url": "https://www.thesaasnews.com/news/fictional-quaylight-raises-12m-series-a/",
+          "date": "2026-11-12",
+          "quote": "Quaylight Raises $12M Series A"
+        }
+      ],
+      "segment": "Startups & scaleups",
+      "facts": {
+        "source": "thesaasnews",
+        "round": "Series A",
+        "amount": {
+          "amount": 12000000,
+          "currency": "USD"
+        },
+        "announced": "2026-11-12"
+      }
+    },
+    {
       "domain": "imprint.co",
       "name": "Imprint",
       "matched": "a funded software / tech company — round of $130M, announced via fintech.global",
@@ -111,6 +134,7 @@
   ],
   "cursor": {
     "seen": [
+      "https://www.thesaasnews.com/news/fictional-quaylight-raises-12m-series-a/",
       "https://fintech.global/2026/11/12/imprint-raises-130m-as-ai-reshapes-brand-loyalty/?utm_source=rss&utm_medium=rss&utm_campaign=imprint-raises-130m-as-ai-reshapes-brand-loyalty",
       "https://fintech.global/2026/11/12/nagaris-secures-a1-26m-seed-for-ai-accounting-platform/?utm_source=rss&utm_medium=rss&utm_campaign=nagaris-secures-a1-26m-seed-for-ai-accounting-platform",
       "https://fintech.global/2026/11/12/marble-raises-11m-seed-to-finance-ai-compute/?utm_source=rss&utm_medium=rss&utm_campaign=marble-raises-11m-seed-to-finance-ai-compute",

@@ -1,4 +1,12 @@
 {
+  "https://www.thesaasnews.com/feed": {
+    "status": 200,
+    "file": "thesaasnews-feed.xml"
+  },
+  "https://www.thesaasnews.com/news/fictional-quaylight-raises-12m-series-a/": {
+    "status": 200,
+    "file": "article-5.html"
+  },
   "https://fintech.global/feed/": {
     "status": 200,
     "file": "fintech-feed.xml"

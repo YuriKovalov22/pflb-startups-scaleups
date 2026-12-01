@@ -17,14 +17,19 @@ company's own site, so the host list stays fixed. Enrichment that reads the comp
 cannot reach an arbitrary host, and that scoring is the workspace's job, not the finder's.
 """
 import re
+import time
 from tommos_module import ContractError, a_date, a_domain, a_prospect, fetch, log, the_cursor
 
 # ----------------------------------------------------------------------------- knobs
 FIRST_RUN_DAYS = 10         # how far back the very first run (no cursor) looks
-MAX_ARTICLES = 25           # article fetches per run, so a run stays inside the time limit
+MAX_ARTICLES = 40           # article fetches per run
+MAX_SECONDS = 120           # no new article after this: the manifest gives a run 180 s, and one article may take 30
 SEEN_KEPT = 400             # article links remembered in the cursor, so old stories are not re-read
 
 FEEDS = [
+    # First: it holds its last 15 stories, about a day, so it must not wait behind the others for the cap. US software
+    # rounds no other feed here has (26 of 48 the module missed on 11-29 Nov 2026), since v0.1.9.
+    ("thesaasnews", "https://www.thesaasnews.com/feed"),
     ("fintech.global", "https://fintech.global/feed/"),
     ("techcrunch-venture", "https://techcrunch.com/category/venture/feed/"),
     ("techcrunch-fintech", "https://techcrunch.com/category/fintech/feed/"),
@@ -69,9 +74,12 @@ def round_name(series, headline):
 
 
 # ----------------------------------------------------------------------------- amount (ported funding_parse)
-MULT = {"k": 1e3, "m": 1e6, "million": 1e6, "b": 1e9, "bn": 1e9, "billion": 1e9}
+MULT = {"k": 1e3, "m": 1e6, "mn": 1e6, "million": 1e6, "b": 1e9, "bn": 1e9, "billion": 1e9,
+        "t": 1e12, "tn": 1e12, "trillion": 1e12}
 TO_USD = {"$": 1.0, "€": 1.08, "£": 1.27}
-AMOUNT = re.compile(r"([$€£])\s?(\d+(?:\.\d+)?)\s*(k|m|million|bn|b|billion)?", re.I)
+# "€750,000" is a grouped number and "€2,5M" a decimal comma; the unit is a whole word, so "$5 maker" has none.
+AMOUNT = re.compile(r"([$€£])\s?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:[.,]\d{1,2}(?!\d))?(?:\.\d+)?)"
+                    r"(?:\s*(k|million|mn|m|billion|bn|b|trillion|tn|t)\b)?", re.I)
 # The ISO code behind a bare symbol. A prefixed symbol (A$, C$, S$, NZ$, HK$, R$) names another
 # currency altogether, so the code is left unknown rather than guessed: the money fact is a claim.
 ISO = {"$": "USD", "€": "EUR", "£": "GBP"}
@@ -124,7 +132,9 @@ def amount(title):
     cands.sort(key=lambda m: (-_raise_score(title, m), m.start()))
     m = cands[0]
     cur = m.group(1)
-    v = float(m.group(2)) * MULT.get((m.group(3) or "").lower(), 1)
+    n = m.group(2)
+    n = n.replace(",", "") if re.search(r",\d{3}", n) else n.replace(",", ".")
+    v = float(n) * MULT.get((m.group(3) or "").lower(), 1)
     return round(v), cur, round(v * TO_USD.get(cur, 1.0)), _iso(title, m)
 
 
@@ -159,6 +169,15 @@ TO_INVEST = re.compile(r"\bto\s+(back|invest in|fund|deploy into|bet on)\b.{0,50
                        r"early[- ]stage|ventures?|moonshots?)\b", re.I)
 
 
+# A listing on a stock market is no funding round: "closes at a $1.75 trillion valuation after its IPO". A round ahead of
+# a listing ("pre-IPO round", "raises $50M ahead of IPO") stays.
+LISTING = re.compile(r"\b(nasdaq|nyse|stock[- ]market|public[- ]market)\s+debut\b|"
+                     r"\b(prices?|priced)\b.{0,25}\bIPO\b|\bIPO\s+(raises?|raised|prices?|priced)\b|"
+                     r"\b(in|after|from)\s+(?:(?:its|an|a|the)\s+)?(?:[$€£]\s?[\d.,]+\s*\w*\s+)?IPO\b|"
+                     r"[$€£]\s?[\d.,]+\s*(?:m|bn|b|million|billion)?\s+IPO\b", re.I)
+NOT_A_COMPANY = re.compile(r"\b(task\s?force|charity|non-?profit)\b", re.I)
+
+
 def exclude_reason(title, name=""):
     if FUND_CLOSE.search(title) or FUND_FUNDS.search(title) or TO_INVEST.search(title):
         return "a VC fund, not a company round"
@@ -172,6 +191,10 @@ def exclude_reason(title, name=""):
         return "an accelerator cohort, not one company"
     if RUMOR.search(title):
         return "a rumoured round, not an announced one"
+    if LISTING.search(title):
+        return "a listing on a stock market, not a funding round"
+    if NOT_A_COMPANY.search(title):
+        return "a task force or a charity, not a company"
     return None
 
 
@@ -284,7 +307,7 @@ def items(xml):
 
 NEVER = {
     "techcrunch.com", "eu-startups.com", "therecursive.com", "fintech.global", "finsmes.com", "geekwire.com",
-    "tech.eu", "techfundingnews.com",
+    "tech.eu", "techfundingnews.com", "thesaasnews.com",
     "twitter.com", "x.com", "linkedin.com", "facebook.com", "instagram.com", "youtube.com",
     "crunchbase.com", "wikipedia.org", "apple.com", "google.com", "play.google.com",
     "wordpress.org", "gravatar.com", "feedburner.com", "prnewswire.com", "businesswire.com",
@@ -460,13 +483,13 @@ def find(context):
     cursor = the_cursor(context, {"seen": []}) or {}
     seen = set(cursor.get("seen") or [])
     by_domain, newseen, fetched = {}, [], 0
-    stop = False
+    stop, began = False, time.monotonic()
 
     for feed_name, url in FEEDS:
         if stop:
             break
         try:
-            answer = fetch(url)
+            answer = fetch(url, tries=2, timeout_s=15)
         except Exception as e:
             log.warning(f"{feed_name}: feed unreachable ({e})")
             continue
@@ -504,12 +527,12 @@ def find(context):
                     log.skipped(link, "a non-software sector, outside this source's profile")
                     newseen.append(link)
                     continue
-                if fetched >= MAX_ARTICLES:
-                    log.warning("hit the per-run article cap; the rest wait for the next run")
+                if fetched >= MAX_ARTICLES or time.monotonic() - began > MAX_SECONDS:
+                    log.warning("hit the per-run article cap or the run's time; the rest wait for the next run")
                     stop = True
                     break
                 try:
-                    art = fetch(link)
+                    art = fetch(link, tries=2, timeout_s=15)
                 except Exception as e:
                     log.skipped(link, f"article unreachable ({e})")
                     continue
